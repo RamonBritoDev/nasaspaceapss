@@ -1,0 +1,2151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LEO-Compute Secure - Interactive Demonstration</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #000;
+            color: white;
+            overflow: hidden;
+        }
+
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        #loading.hidden { display: none; }
+
+        .loader {
+            width: 60px;
+            height: 60px;
+            border: 4px solid #333;
+            border-top-color: #0B3D91;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: linear-gradient(135deg, rgba(0, 20, 40, 0.95), rgba(0, 40, 80, 0.9));
+            padding: 25px;
+            border-radius: 15px;
+            border: 2px solid #0B3D91;
+            backdrop-filter: blur(15px);
+            max-width: 380px;
+            z-index: 100;
+            box-shadow: 0 8px 32px rgba(11, 61, 145, 0.3);
+        }
+
+        h1 {
+            color: #0B3D91;
+            font-size: 24px;
+            margin-bottom: 15px;
+            font-weight: 300;
+            text-shadow: 0 0 20px #0B3D91;
+        }
+
+        #info p {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #cccccc;
+            margin: 6px 0;
+        }
+
+        #info strong {
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .info-section {
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(11, 61, 145, 0.05);
+            border-radius: 8px;
+            border-left: 3px solid #0B3D91;
+        }
+
+        .info-section h3 {
+            color: #FC3D21;
+            font-size: 16px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(11, 61, 145, 0.3);
+            backdrop-filter: blur(10px);
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .presentation-mode {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.95), rgba(0, 20, 40, 0.9));
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        .presentation-mode.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .presentation-content {
+            background: linear-gradient(135deg, rgba(0, 20, 40, 0.98), rgba(0, 40, 80, 0.95));
+            padding: 50px;
+            border-radius: 25px;
+            border: 3px solid #0B3D91;
+            text-align: center;
+            max-width: 700px;
+            backdrop-filter: blur(20px);
+            box-shadow: 0 20px 60px rgba(11, 61, 145, 0.4);
+            transform: scale(0.9);
+            animation: slideIn 0.6s ease forwards;
+        }
+
+        @keyframes slideIn {
+            to {
+                transform: scale(1);
+            }
+        }
+
+        .presentation-title {
+            font-size: 32px;
+            color: #0B3D91;
+            margin-bottom: 20px;
+            font-weight: 300;
+        }
+
+        .presentation-subtitle {
+            font-size: 18px;
+            color: #FC3D21;
+            margin-bottom: 30px;
+        }
+
+        .presentation-description {
+            font-size: 16px;
+            color: #ccc;
+            line-height: 1.6;
+            margin-bottom: 30px;
+        }
+
+        .presentation-controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .presentation-btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #0B3D91, #072a66);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .presentation-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(11, 61, 145, 0.4);
+        }
+
+        .presentation-btn.secondary {
+            background: linear-gradient(135deg, #FC3D21, #d32e15);
+        }
+
+        .presentation-btn.secondary:hover {
+            box-shadow: 0 8px 25px rgba(252, 61, 33, 0.4);
+        }
+
+        .slide-indicator {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid rgba(11, 61, 145, 0.3);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+
+        .slide-number {
+            color: #0B3D91;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .overlay-info {
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(11, 61, 145, 0.3);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            max-width: 300px;
+            display: none;
+        }
+
+        .overlay-info.active {
+            display: block;
+        }
+
+        .overlay-title {
+            color: #0B3D91;
+            font-size: 18px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .overlay-text {
+            color: #ccc;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #0B3D91, #072a66);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 13px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(11, 61, 145, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .legend {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, rgba(0, 20, 40, 0.95), rgba(0, 40, 80, 0.9));
+            padding: 20px;
+            border-radius: 15px;
+            border: 2px solid #0B3D91;
+            backdrop-filter: blur(15px);
+            z-index: 100;
+            min-width: 220px;
+            box-shadow: 0 8px 32px rgba(11, 61, 145, 0.3);
+        }
+
+        .legend h3 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #0B3D91;
+            text-align: center;
+            font-weight: 300;
+            text-shadow: 0 0 20px #0B3D91;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 12px 0;
+            padding: 8px 12px;
+            background: rgba(11, 61, 145, 0.05);
+            border-radius: 8px;
+            border-left: 3px solid #0B3D91;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .legend-item:hover {
+            background: rgba(11, 61, 145, 0.1);
+            transform: translateX(5px);
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 12px;
+            box-shadow: 0 0 15px currentColor;
+        }
+
+        .stats {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, rgba(0, 20, 40, 0.95), rgba(0, 40, 80, 0.9));
+            padding: 20px;
+            border-radius: 15px;
+            border: 2px solid #0B3D91;
+            backdrop-filter: blur(15px);
+            z-index: 100;
+            min-width: 250px;
+            box-shadow: 0 8px 32px rgba(11, 61, 145, 0.3);
+        }
+
+        .stats h3 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #0B3D91;
+            text-align: center;
+            font-weight: 300;
+            text-shadow: 0 0 20px #0B3D91;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+            padding: 8px 12px;
+            background: rgba(11, 61, 145, 0.05);
+            border-radius: 8px;
+            border-left: 3px solid #0B3D91;
+        }
+
+        .stat-label {
+            color: #cccccc;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .stat-value {
+            color: #FC3D21;
+            font-weight: 700;
+            font-size: 16px;
+            text-shadow: 0 0 10px #FC3D21;
+        }
+
+        #time-display {
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(11, 61, 145, 0.3);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            font-size: 12px;
+        }
+
+        .time-label {
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .time-value {
+            color: #0B3D91;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .annotation {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            pointer-events: none;
+            transform: translate(-50%, -100%);
+            margin-top: -10px;
+            border: 1px solid rgba(11, 61, 145, 0.5);
+            white-space: nowrap;
+            z-index: 10;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .annotation.visible {
+            opacity: 1;
+        }
+
+        .highlight-pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .data-flow-line {
+            position: absolute;
+            height: 2px;
+            background: linear-gradient(to right, rgba(0, 136, 255, 0), rgba(0, 136, 255, 1), rgba(0, 136, 255, 0));
+            transform-origin: left center;
+            z-index: 5;
+            opacity: 0.7;
+        }
+
+        .data-packet {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #00ff00;
+            box-shadow: 0 0 10px #00ff00;
+            z-index: 6;
+            transform: translate(-50%, -50%);
+        }
+
+        .data-packet.encrypted {
+            background-color: #0088ff;
+            box-shadow: 0 0 10px #0088ff;
+        }
+
+        .data-packet.processing {
+            background-color: #ffff00;
+            box-shadow: 0 0 10px #ffff00;
+        }
+
+        .data-packet.processed {
+            background-color: #00ff00;
+            box-shadow: 0 0 10px #00ff00;
+        }
+
+        .feature-highlight {
+            position: absolute;
+            border: 2px dashed #FC3D21;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 5;
+            animation: highlight-pulse 2s infinite;
+        }
+
+        @keyframes highlight-pulse {
+            0% { transform: scale(1); opacity: 0.7; }
+            50% { transform: scale(1.1); opacity: 0.3; }
+            100% { transform: scale(1); opacity: 0.7; }
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .tooltip.visible {
+            opacity: 1;
+        }
+
+        .orbit-path {
+            stroke: rgba(255, 255, 255, 0.2);
+            stroke-width: 1;
+            fill: none;
+        }
+
+        .satellite-marker {
+            fill: #0B3D91;
+            stroke: white;
+            stroke-width: 1;
+        }
+
+        .satellite-marker.hsm {
+            fill: #FC3D21;
+        }
+
+        .satellite-label {
+            font-size: 10px;
+            fill: white;
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
+
+        .data-path {
+            stroke: #0088ff;
+            stroke-width: 2;
+            fill: none;
+            stroke-dasharray: 5;
+            animation: dash 1s linear infinite;
+        }
+
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -10;
+            }
+        }
+
+        .data-path.processed {
+            stroke: #00ff00;
+        }
+
+        .earth-marker {
+            fill: #0077be;
+            stroke: #2a9d2a;
+            stroke-width: 1;
+        }
+
+        .earth-label {
+            font-size: 12px;
+            fill: white;
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
+
+        .scenario-title {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            z-index: 100;
+            text-align: center;
+            border: 1px solid #0B3D91;
+        }
+
+        .nav-link {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            z-index: 1000;
+        }
+
+        .nav-link a {
+            color: white;
+            text-decoration: none;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 5px 10px;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+
+        .nav-link a:hover {
+            background: rgba(11, 61, 145, 0.7);
+        }
+    </style>
+</head>
+<body>
+<div id="loading">
+    <div class="loader"></div>
+    <p style="margin-top: 20px; color: #0B3D91;">Loading textures...</p>
+</div>
+
+<div id="info">
+    <h1>🛰️ LEO-Compute Secure</h1>
+    <div class="info-section">
+        <h3>🎮 Controls</h3>
+        <p>🖱️ <strong>Drag:</strong> Rotate view</p>
+        <p>🔄 <strong>Scroll:</strong> Adjust zoom</p>
+        <p>⌨️ <strong>Space:</strong> Pause/Continue</p>
+        <p>🎯 <strong>Click:</strong> Focus satellite</p>
+    </div>
+    <div class="info-section">
+        <h3>📊 Status</h3>
+        <p><strong>System:</strong> <span id="status">Simulation active</span></p>
+        <p><strong>Mode:</strong> <span id="mode">Operational</span></p>
+    </div>
+</div>
+
+<div class="legend">
+    <h3>📡 Satellite Network</h3>
+    <div class="legend-item">
+        <div class="legend-color" style="background: #0B3D91; color: #0B3D91;"></div>
+        <span><strong>NASA Satellites (LEO)</strong><br><small>550 km - Low Orbit</small></span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-color" style="background: #ffd700; color: #ffd700;"></div>
+        <span><strong>GEO Satellites</strong><br><small>35,786 km - Backup</small></span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-color" style="background: #FC3D21; color: #FC3D21;"></div>
+        <span><strong>Secure HSM</strong><br><small>Security Module</small></span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-color" style="background: #00ff00; color: #00ff00;"></div>
+        <span><strong>Processed Data</strong><br><small>After encryption</small></span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-color" style="background: #0088ff; color: #0088ff;"></div>
+        <span><strong>Encrypted Data</strong><br><small>Before processing</small></span>
+    </div>
+</div>
+
+<div class="stats">
+    <h3>📈 Statistics</h3>
+    <div class="stat-row">
+        <span class="stat-label">LEO Satellites:</span>
+        <span class="stat-value" id="sat-count">60</span>
+    </div>
+    <div class="stat-row">
+        <span class="stat-label">Active Links:</span>
+        <span class="stat-value" id="link-count">0</span>
+    </div>
+    <div class="stat-row">
+        <span class="stat-label">Packets:</span>
+        <span class="stat-value" id="packet-count">0</span>
+    </div>
+    <div class="stat-row">
+        <span class="stat-label">Latency:</span>
+        <span class="stat-value" id="latency">25ms</span>
+    </div>
+    <div class="stat-row">
+        <span class="stat-label">Data Rate:</span>
+        <span class="stat-value" id="data-rate">0 Gbps</span>
+    </div>
+</div>
+
+<div id="time-display">
+    <div class="time-label">Simulation Time</div>
+    <div class="time-value" id="sim-time">00:00:00</div>
+    <div class="time-label" style="margin-top: 10px;">Speed</div>
+    <div class="time-value" id="time-speed">1x</div>
+</div>
+
+<div class="scenario-title" id="scenario-title">NASA Satellite Network</div>
+
+<div class="controls">
+    <button onclick="showSatelliteNetwork()">📡 Satellite Network</button>
+    <button onclick="showDataFlow()">📊 Data Flow</button>
+    <button onclick="showSecureProcessing()">🔒 Secure Processing</button>
+    <button onclick="showGeoBackup()">🛰️ GEO Backup</button>
+    <button onclick="resetView()">🔄 Reset View</button>
+    <button onclick="changeTimeSpeed()">⏱️ Speed</button>
+    <button onclick="startPresentation()">🎯 Presentation Mode</button>
+    <button onclick="showSystemControl()">⚙️ System</button>
+</div>
+
+<div class="panel" id="system-panel" style="display: none; position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.9); padding: 20px; border-radius: 10px; z-index: 1000;">
+    <h3 style="color: #3b82f6; margin-bottom: 15px;">🎮 System Control</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+        <div>
+            <div class="form-group">
+                <label style="color: #9ca3af; display: block; margin-bottom: 5px;">Operation Type</label>
+                <select id="opType" style="width: 100%; padding: 8px; background: rgba(15, 20, 25, 0.8); border: 1px solid #2d3748; border-radius: 6px; color: #e4e6eb;">
+                    <option value="image">Satellite Image</option>
+                    <option value="data">Government Data</option>
+                    <option value="financial">Financial Transaction</option>
+                    <option value="scientific">Scientific Processing</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label style="color: #9ca3af; display: block; margin-bottom: 5px;">Size (MB)</label>
+                <input type="number" id="dataSize" value="250" min="1" max="10000" style="width: 100%; padding: 8px; background: rgba(15, 20, 25, 0.8); border: 1px solid #2d3748; border-radius: 6px; color: #e4e6eb;">
+            </div>
+        </div>
+        <div>
+            <div class="form-group">
+                <label style="color: #9ca3af; display: block; margin-bottom: 5px;">Priority</label>
+                <select id="priority" style="width: 100%; padding: 8px; background: rgba(15, 20, 25, 0.8); border: 1px solid #2d3748; border-radius: 6px; color: #e4e6eb;">
+                    <option value="high">High - Immediate</option>
+                    <option value="medium" selected>Medium - Standard</option>
+                    <option value="low">Low - When Available</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label style="color: #9ca3af; display: block; margin-bottom: 5px;">Encryption</label>
+                <select id="encryption" style="width: 100%; padding: 8px; background: rgba(15, 20, 25, 0.8); border: 1px solid #2d3748; border-radius: 6px; color: #e4e6eb;">
+                    <option value="ecc256">ECC-256</option>
+                    <option value="ecc384" selected>ECC-384</option>
+                    <option value="ecc521">ECC-521</option>
+                </select>
+            </div>
+        </div>
+    </div>
+    <div style="margin-top: 15px; display: flex; gap: 10px; justify-content: center;">
+        <button onclick="startSystemProcessing()" style="background: linear-gradient(135deg, #3b82f6, #2563eb);">🚀 Start Processing</button>
+        <button onclick="closeSystemPanel()" style="background: #4b5563;">❌ Close</button>
+    </div>
+    <div id="steps-container" style="margin-top: 15px;">
+        <strong style="color: #9ca3af; font-size: 13px;">Processing Steps:</strong>
+    </div>
+</div>
+
+<div class="presentation-mode" id="presentationMode">
+    <div class="presentation-content">
+        <div class="presentation-title" id="presentationTitle">LEO-Compute Secure</div>
+        <div class="presentation-subtitle" id="presentationSubtitle">Distributed and Secure In-Orbit Processing</div>
+        <div class="presentation-description" id="presentationDescription">
+            Interactive demonstration of the LEO-Compute Secure system for secure data processing on NASA satellites.
+        </div>
+        <div class="presentation-controls">
+            <button class="presentation-btn" onclick="nextSlide()">Next</button>
+            <button class="presentation-btn" onclick="previousSlide()">Previous</button>
+            <button class="presentation-btn secondary" onclick="exitPresentation()">Exit</button>
+        </div>
+    </div>
+</div>
+
+<div class="slide-indicator">
+    <div class="slide-number" id="slideNumber">1 / 7</div>
+</div>
+
+<div class="overlay-info" id="overlayInfo">
+    <div class="overlay-title" id="overlayTitle">Information</div>
+    <div class="overlay-text" id="overlayText">Informative text here.</div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+    // Global variables
+    let scene, camera, renderer, controls;
+    let earth, earthClouds, satellites = [], dataPackets = [], links = [];
+    let geoSatellites = [], geoGroup; // For GEO satellites
+    let currentScenario = 1;
+    let animationSpeed = 1;
+    let isPaused = false;
+    let currentSlide = 1;
+    let totalSlides = 7;
+    let presentationActive = false;
+    let simulationStartTime = Date.now();
+    let timeMultiplier = 1;
+    let annotations = [];
+    let dataFlows = [];
+    let highlightedFeatures = [];
+    let orbitPaths = [];
+    let showOrbits = true;
+
+    // Constants
+    const EARTH_RADIUS = 100;
+    const LEO_ALTITUDE = 40; // Relative altitude for LEO
+    const GEO_ALTITUDE = 400; // Relative altitude for GEO, visually distinct
+    const SATELLITE_COUNT = 60;
+    const SATELLITE_SIZE = 2;
+    const ORBITAL_PLANES = 6;
+    const SATELLITES_PER_PLANE = 10;
+    const GEO_COUNT = 3; // Number of GEO backup satellites
+
+    // Presentation slides
+    const slides = [
+        {
+            title: "LEO-Compute Secure",
+            subtitle: "Distributed and Secure In-Orbit Processing",
+            description: "Interactive demonstration of the LEO-Compute Secure system for secure data processing on NASA satellites.",
+            action: function() {
+                resetView();
+                showSatelliteNetwork();
+            }
+        },
+        {
+            title: "The Challenge",
+            subtitle: "Commercialization of Low Earth Orbit (LEO)",
+            description: "The NASA Space Apps Challenge 2025 seeks innovative solutions to commercialize Low Earth Orbit, leveraging existing infrastructure for new services.",
+            action: function() {
+                resetView();
+                showOverlayInfo("NASA Challenge", "The commercialization of LEO represents a $1.4 trillion opportunity by 2030, according to NASA estimates. Our solution leverages existing infrastructure to offer secure data processing services.");
+            }
+        },
+        {
+            title: "Satellite Network",
+            subtitle: "Distributed Orbital Infrastructure",
+            description: "The NASA constellation in Low Earth Orbit (550 km) forms an interconnected network through Inter-Satellite Links (ISLs), allowing direct communication between satellites without needing ground stations.",
+            action: function() {
+                showSatelliteNetwork();
+                showOverlayInfo("Inter-Satellite Links", "ISLs enable direct communication between satellites at speeds up to 200 Gbps, forming an orbital mesh network that covers the entire planet.");
+            }
+        },
+        {
+            title: "Data Flow",
+            subtitle: "Peer-to-Peer In-Orbit Processing",
+            description: "Data is transmitted between satellites using P2P routing algorithms, which optimize the path based on network topology and availability of computational resources.",
+            action: function() {
+                showDataFlow();
+                showOverlayInfo("P2P Processing", "The system uses dynamic routing algorithms to distribute the processing load among multiple satellites, increasing efficiency and reducing latency.");
+            }
+        },
+        {
+            title: "Secure Processing",
+            subtitle: "LEO-Secure Protocol",
+            description: "The LEO-Secure protocol enables the secure processing of sensitive data in orbit, using Hardware Security Modules (HSM) on the satellites and Elliptic Curve Cryptography (ECC).",
+            action: function() {
+                showSecureProcessing();
+                showOverlayInfo("LEO-Secure Protocol", "Data is encrypted at the source (blue), processed in a secure environment in the HSM (yellow), and re-encrypted (green) before being sent to the destination, ensuring end-to-end security.");
+            }
+        },
+        {
+            title: "Applications",
+            subtitle: "Use Cases",
+            description: "LEO-Compute Secure can be applied in various sectors: Earth observation data processing, security and defense, the financial sector, and scientific research.",
+            action: function() {
+                resetView();
+                showOverlayInfo("Applications", "Examples of applications include: real-time processing of satellite images for natural disaster detection, secure low-latency financial transactions, and in-orbit analysis of scientific data.");
+            }
+        },
+        {
+            title: "Business Model",
+            subtitle: "Commercialization of LEO",
+            description: "LEO-Compute Secure offers a business model based on Secure Edge Computing as a Service (SECaaS).",
+            action: function() {
+                resetView();
+                showOverlayInfo("Business Model", "Estimated revenue of $500 million by 2030, with target clients including government agencies, financial institutions, Earth observation companies, and scientific research organizations.");
+            }
+        }
+    ];
+
+    // Initialization
+    init();
+
+    function init() {
+        // Scene
+        scene = new THREE.Scene();
+
+        // Camera
+        camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+        camera.position.set(0, 100, 300);
+
+        // Renderer
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // Controls
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = EARTH_RADIUS + 50;
+        controls.maxDistance = 800;
+
+        // Ambient light
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+        scene.add(ambientLight);
+
+        // Directional light (sun)
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+        directionalLight.position.set(1, 0.5, 1).normalize();
+        scene.add(directionalLight);
+
+        // Starfield background
+        createStars();
+
+        // Load textures and create Earth
+        loadTexturesAndCreateEarth();
+
+        // Orbits
+        createOrbitPaths();
+
+        // LEO Satellites
+        createSatellites();
+
+        // GEO Satellites
+        createGEOSatellites();
+
+        // Add realistic Earth
+        const earthGeometry = new THREE.SphereGeometry(EARTH_RADIUS, 64, 64);
+        const earthTexture = new THREE.TextureLoader().load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg');
+        const earthMaterial = new THREE.MeshPhongMaterial({ map: earthTexture, specular: 0x222222, shininess: 25 });
+        earth = new THREE.Mesh(earthGeometry, earthMaterial);
+        earth.position.set(0, 0, 0);
+        scene.add(earth);
+
+        // Events
+        window.addEventListener('resize', onWindowResize);
+        document.addEventListener('keydown', function(event) {
+            if (event.code === 'Space') {
+                togglePause();
+            }
+        });
+
+        // Simulate loading
+        let progress = 0;
+        const loadingInterval = setInterval(() => {
+            progress += 5;
+
+            if (progress >= 100) {
+                clearInterval(loadingInterval);
+
+                // Hide loading overlay
+                setTimeout(() => {
+                    document.getElementById('loading').classList.add('hidden');
+                }, 500);
+            }
+        }, 100);
+
+        // Update simulation time
+        setInterval(updateSimulationTime, 1000);
+
+        // Update stats periodically
+        setInterval(updateStats, 1000);
+
+        // Start animation
+        animate();
+    }
+
+    function createStars() {
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsMaterial = new THREE.PointsMaterial({
+            color: 0xffffff,
+            size: 1.2,
+            sizeAttenuation: false
+        });
+
+        const starsVertices = [];
+        for (let i = 0; i < 15000; i++) {
+            const x = THREE.MathUtils.randFloatSpread(2000);
+            const y = THREE.MathUtils.randFloatSpread(2000);
+            const z = THREE.MathUtils.randFloatSpread(2000);
+            starsVertices.push(x, y, z);
+        }
+
+        starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+        const starField = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(starField);
+    }
+
+    function loadTexturesAndCreateEarth() {
+        // Texture loader
+        const textureLoader = new THREE.TextureLoader();
+
+        // Load Earth textures
+        const earthDayTexture = textureLoader.load('textures/earth_daymap.jpg', function() {
+            // Load clouds texture after the main texture
+            const cloudsTexture = textureLoader.load('textures/earth_clouds.jpg', function() {
+                // Create Earth with textures
+                createEarthWithTextures(earthDayTexture, cloudsTexture);
+            });
+        });
+    }
+
+    function createEarthWithTextures(dayTexture, cloudsTexture) {
+        // Earth geometry
+        const earthGeometry = new THREE.SphereGeometry(EARTH_RADIUS, 64, 64);
+
+        // Earth material with texture
+        const earthMaterial = new THREE.MeshPhongMaterial({
+            map: dayTexture,
+            specular: new THREE.Color(0x333333),
+            shininess: 15,
+            bumpScale: 0.5
+        });
+
+        // Earth mesh
+        earth = new THREE.Mesh(earthGeometry, earthMaterial);
+        scene.add(earth);
+
+        // Clouds
+        const cloudsGeometry = new THREE.SphereGeometry(EARTH_RADIUS + 1, 64, 64);
+        const cloudsMaterial = new THREE.MeshPhongMaterial({
+            map: cloudsTexture,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending
+        });
+
+        earthClouds = new THREE.Mesh(cloudsGeometry, cloudsMaterial);
+        scene.add(earthClouds);
+
+        // Atmosphere
+        const atmosphereGeometry = new THREE.SphereGeometry(EARTH_RADIUS + 3, 64, 64);
+        const atmosphereMaterial = new THREE.MeshPhongMaterial({
+            color: 0x8888ff,
+            transparent: true,
+            opacity: 0.1,
+            side: THREE.BackSide
+        });
+
+        const atmosphere = new THREE.Mesh(atmosphereGeometry, atmosphereMaterial);
+        scene.add(atmosphere);
+
+        // Glow effect
+        const glowGeometry = new THREE.SphereGeometry(EARTH_RADIUS + 10, 64, 64);
+        const glowMaterial = new THREE.ShaderMaterial({
+            uniforms: {
+                "c": { type: "f", value: 0.2 },
+                "p": { type: "f", value: 5.0 },
+                glowColor: { type: "c", value: new THREE.Color(0x0077ff) },
+                viewVector: { type: "v3", value: camera.position }
+            },
+            vertexShader: `
+                    uniform vec3 viewVector;
+                    uniform float c;
+                    uniform float p;
+                    varying float intensity;
+                    void main() {
+                        vec3 vNormal = normalize(normalMatrix * normal);
+                        vec3 vNormel = normalize(normalMatrix * viewVector);
+                        intensity = pow(c - dot(vNormal, vNormel), p);
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+            fragmentShader: `
+                    uniform vec3 glowColor;
+                    varying float intensity;
+                    void main() {
+                        vec3 glow = glowColor * intensity;
+                        gl_FragColor = vec4(glow, 1.0);
+                    }
+                `,
+            side: THREE.BackSide,
+            blending: THREE.AdditiveBlending,
+            transparent: true
+        });
+
+        const glowMesh = new THREE.Mesh(glowGeometry, glowMaterial);
+        scene.add(glowMesh);
+    }
+
+    function createOrbitPaths() {
+        // Clear existing orbits
+        orbitPaths.forEach(orbit => scene.remove(orbit));
+        orbitPaths = [];
+
+        // Create orbits for each orbital plane
+        for (let i = 0; i < ORBITAL_PLANES; i++) {
+            // Calculate inclination of the orbital plane (53° is Starlink's inclination)
+            const inclination = THREE.MathUtils.degToRad(53);
+
+            // Calculate rotation of the orbital plane (evenly distributed)
+            const planeRotation = (i / ORBITAL_PLANES) * Math.PI * 2;
+
+            // Create orbit geometry
+            const orbitGeometry = new THREE.BufferGeometry();
+            const orbitMaterial = new THREE.LineBasicMaterial({
+                color: 0x444444,
+                transparent: true,
+                opacity: 0.3
+            });
+
+            // Create orbit points
+            const orbitPoints = [];
+            const segments = 128;
+            const orbitRadius = EARTH_RADIUS + LEO_ALTITUDE;
+
+            for (let j = 0; j <= segments; j++) {
+                const angle = (j / segments) * Math.PI * 2;
+
+                // Position on the orbital plane
+                let x = orbitRadius * Math.cos(angle);
+                let y = 0;
+                let z = orbitRadius * Math.sin(angle);
+
+                // Apply inclination
+                const y2 = y * Math.cos(inclination) - z * Math.sin(inclination);
+                const z2 = y * Math.sin(inclination) + z * Math.cos(inclination);
+                y = y2;
+                z = z2;
+
+                // Apply plane rotation
+                const x2 = x * Math.cos(planeRotation) - z * Math.sin(planeRotation);
+                const z3 = x * Math.sin(planeRotation) + z * Math.cos(planeRotation);
+                x = x2;
+                z = z3;
+
+                orbitPoints.push(new THREE.Vector3(x, y, z));
+            }
+
+            // Create the orbit line
+            orbitGeometry.setFromPoints(orbitPoints);
+            const orbit = new THREE.Line(orbitGeometry, orbitMaterial);
+            scene.add(orbit);
+
+            // Store reference to the orbit
+            orbitPaths.push({
+                mesh: orbit,
+                inclination: inclination,
+                planeRotation: planeRotation,
+                radius: orbitRadius
+            });
+        }
+    }
+
+    function createSatellites() {
+        // Clear existing satellites
+        satellites.forEach(sat => scene.remove(sat));
+        satellites = [];
+
+        // Clear existing links
+        links.forEach(link => scene.remove(link));
+        links = [];
+
+        // Create new satellites
+        for (let planeIndex = 0; planeIndex < ORBITAL_PLANES; planeIndex++) {
+            const orbitPath = orbitPaths[planeIndex];
+
+            for (let satIndex = 0; satIndex < SATELLITES_PER_PLANE; satIndex++) {
+                // Initial position on the orbital plane
+                const angle = (satIndex / SATELLITES_PER_PLANE) * Math.PI * 2;
+
+                // Calculate initial position
+                let x = orbitPath.radius * Math.cos(angle);
+                let y = 0;
+                let z = orbitPath.radius * Math.sin(angle);
+
+                // Apply inclination
+                const inclination = orbitPath.inclination;
+                const y2 = y * Math.cos(inclination) - z * Math.sin(inclination);
+                const z2 = y * Math.sin(inclination) + z * Math.cos(inclination);
+                y = y2;
+                z = z2;
+
+                // Apply plane rotation
+                const planeRotation = orbitPath.planeRotation;
+                const x2 = x * Math.cos(planeRotation) - z * Math.sin(planeRotation);
+                const z3 = x * Math.sin(planeRotation) + z * Math.cos(planeRotation);
+                x = x2;
+                z = z3;
+
+                // Group for the satellite
+                const satelliteGroup = new THREE.Group();
+                satelliteGroup.position.set(x, y, z);
+
+                // Main body of the satellite
+                const bodyGeometry = new THREE.BoxGeometry(SATELLITE_SIZE, SATELLITE_SIZE / 2, SATELLITE_SIZE * 2);
+                const bodyMaterial = new THREE.MeshPhongMaterial({
+                    color: 0x0B3D91,
+                    emissive: 0x112244,
+                    specular: 0x333333,
+                    shininess: 30
+                });
+
+                const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+                satelliteGroup.add(body);
+
+                // Solar panels
+                const panelGeometry = new THREE.BoxGeometry(SATELLITE_SIZE * 3, SATELLITE_SIZE / 10, SATELLITE_SIZE);
+                const panelMaterial = new THREE.MeshPhongMaterial({
+                    color: 0x2244aa,
+                    emissive: 0x112244,
+                    specular: 0x333333,
+                    shininess: 30
+                });
+
+                const panel1 = new THREE.Mesh(panelGeometry, panelMaterial);
+                panel1.position.set(SATELLITE_SIZE * 2, 0, 0);
+                satelliteGroup.add(panel1);
+
+                const panel2 = new THREE.Mesh(panelGeometry, panelMaterial);
+                panel2.position.set(-SATELLITE_SIZE * 2, 0, 0);
+                satelliteGroup.add(panel2);
+
+                // Orient towards Earth
+                satelliteGroup.lookAt(0, 0, 0);
+
+                // Add to the scene
+                scene.add(satelliteGroup);
+                satellites.push(satelliteGroup);
+
+                // Data for animation
+                satelliteGroup.userData = {
+                    orbitRadius: orbitPath.radius,
+                    orbitSpeed: 0.001 * (0.8 + Math.random() * 0.4),
+                    orbitAngle: angle,
+                    orbitInclination: inclination,
+                    orbitPlaneRotation: planeRotation,
+                    planeIndex: planeIndex,
+                    satIndex: satIndex,
+                    id: planeIndex * SATELLITES_PER_PLANE + satIndex + 1
+                };
+            }
+        }
+
+        // Update satellite counter
+        document.getElementById('sat-count').textContent = satellites.length;
+
+        // Create links between nearby satellites
+        createLinks();
+    }
+
+    function createGEOSatellites() {
+        geoGroup = new THREE.Group();
+        scene.add(geoGroup);
+
+        const geoOrbitRadius = EARTH_RADIUS + GEO_ALTITUDE;
+
+        for (let i = 0; i < GEO_COUNT; i++) {
+            // Geometry and material for GEO satellites (larger and golden)
+            const geoGeometry = new THREE.IcosahedronGeometry(SATELLITE_SIZE * 2.5, 1);
+            const geoMaterial = new THREE.MeshPhongMaterial({
+                color: 0xffd700, // Gold
+                emissive: 0xaa8800,
+                shininess: 50
+            });
+
+            const geoSat = new THREE.Mesh(geoGeometry, geoMaterial);
+
+            // Position in geostationary orbit (above the equator)
+            const angle = (i / GEO_COUNT) * Math.PI * 2;
+            const x = geoOrbitRadius * Math.cos(angle);
+            const z = geoOrbitRadius * Math.sin(angle);
+
+            geoSat.position.set(x, 0, z);
+            geoSat.lookAt(0, 0, 0);
+
+            geoGroup.add(geoSat);
+            geoSatellites.push(geoSat);
+        }
+    }
+
+    function createLinks() {
+        // Remove existing links
+        links.forEach(link => scene.remove(link));
+        links = [];
+
+        // Create links within the same orbital plane
+        for (let planeIndex = 0; planeIndex < ORBITAL_PLANES; planeIndex++) {
+            const planeSatellites = satellites.filter(sat => sat.userData.planeIndex === planeIndex);
+
+            for (let i = 0; i < planeSatellites.length; i++) {
+                const sat1 = planeSatellites[i];
+                const sat2 = planeSatellites[(i + 1) % planeSatellites.length];
+
+                // Create material for the link
+                const linkMaterial = new THREE.LineBasicMaterial({
+                    color: 0x00ffff,
+                    transparent: true,
+                    opacity: 0.6,
+                    linewidth: 2
+                });
+
+                // Create geometry for the link
+                const linkGeometry = new THREE.BufferGeometry().setFromPoints([
+                    sat1.position,
+                    sat2.position
+                ]);
+
+                // Create the link
+                const link = new THREE.Line(linkGeometry, linkMaterial);
+                scene.add(link);
+
+                // Store references for updating
+                link.userData = {
+                    sat1: sat1,
+                    sat2: sat2,
+                    active: true,
+                    type: 'intra-plane'
+                };
+
+                links.push(link);
+            }
+        }
+
+        // Create links between adjacent orbital planes
+        for (let planeIndex = 0; planeIndex < ORBITAL_PLANES; planeIndex++) {
+            const nextPlaneIndex = (planeIndex + 1) % ORBITAL_PLANES;
+            const planeSatellites = satellites.filter(sat => sat.userData.planeIndex === planeIndex);
+            const nextPlaneSatellites = satellites.filter(sat => sat.userData.planeIndex === nextPlaneIndex);
+
+            // Connect some satellites between planes
+            for (let i = 0; i < planeSatellites.length; i += 2) {
+                const sat1 = planeSatellites[i];
+                const sat2 = nextPlaneSatellites[i];
+
+                // Create material for the link
+                const linkMaterial = new THREE.LineBasicMaterial({
+                    color: 0x00aaff,
+                    transparent: true,
+                    opacity: 0.4,
+                    linewidth: 1
+                });
+
+                // Create geometry for the link
+                const linkGeometry = new THREE.BufferGeometry().setFromPoints([
+                    sat1.position,
+                    sat2.position
+                ]);
+
+                // Create the link
+                const link = new THREE.Line(linkGeometry, linkMaterial);
+                scene.add(link);
+
+                // Store references for updating
+                link.userData = {
+                    sat1: sat1,
+                    sat2: sat2,
+                    active: true,
+                    type: 'inter-plane'
+                };
+
+                links.push(link);
+            }
+        }
+
+        // Update link counter
+        document.getElementById('link-count').textContent = links.length;
+    }
+
+    function findNearestSatellites(satellite, count) {
+        const distances = [];
+
+        for (let i = 0; i < satellites.length; i++) {
+            if (satellites[i] !== satellite) {
+                const distance = satellite.position.distanceTo(satellites[i].position);
+                distances.push({
+                    index: i,
+                    distance: distance
+                });
+            }
+        }
+
+        // Sort by distance
+        distances.sort((a, b) => a.distance - b.distance);
+
+        // Return the nearest ones
+        return distances.slice(0, count);
+    }
+
+    function showSatelliteNetwork() {
+        currentScenario = 1;
+
+        // Update scenario title
+        document.getElementById('scenario-title').textContent = 'NASA Satellite Network';
+
+        // Clear annotations and data flows
+        clearAnnotationsAndFlows();
+
+        // Reset satellite colors
+        satellites.forEach(sat => {
+            sat.children[0].material.color.set(0x0B3D91);
+        });
+
+        // Show orbits
+        toggleOrbitVisibility(true);
+
+        // Update mode
+        document.getElementById('mode').textContent = 'Satellite Network';
+
+        // Add annotations to explain the network
+        setTimeout(() => {
+            // Select some satellites to highlight
+            const sat1 = satellites[Math.floor(Math.random() * satellites.length)];
+            const sat2 = satellites[Math.floor(Math.random() * satellites.length)];
+
+            // Add annotations
+            addAnnotation(sat1.position, "NASA Satellite", "Orbit: 550 km");
+            addAnnotation(sat2.position, "Inter-Satellite Link (ISL)", "Speed: 200 Gbps");
+
+            // Highlight a link
+            const randomLink = links[Math.floor(Math.random() * links.length)];
+            randomLink.material.color.set(0x00ff00);
+            randomLink.material.opacity = 1;
+            randomLink.material.linewidth = 3;
+        }, 500);
+    }
+
+    function showDataFlow() {
+        currentScenario = 2;
+
+        // Update scenario title
+        document.getElementById('scenario-title').textContent = 'P2P Data Flow in Orbit';
+
+        // Clear annotations and data flows
+        clearAnnotationsAndFlows();
+
+        // Reset satellite colors
+        satellites.forEach(sat => {
+            sat.children[0].material.color.set(0x0B3D91);
+        });
+
+        // Hide orbits for better visualization
+        toggleOrbitVisibility(false);
+
+        // Update mode
+        document.getElementById('mode').textContent = 'Data Flow';
+
+        // Create data flows
+        setTimeout(() => {
+            // Select some satellites for the data flow
+            const sourceIndex = Math.floor(Math.random() * satellites.length);
+            const destIndex = (sourceIndex + Math.floor(satellites.length / 2)) % satellites.length;
+
+            // Find path between satellites
+            const path = findPath(sourceIndex, destIndex);
+
+            // Add annotations
+            addAnnotation(satellites[sourceIndex].position, "Source", "Satellite #" + satellites[sourceIndex].userData.id);
+            addAnnotation(satellites[destIndex].position, "Destination", "Satellite #" + satellites[destIndex].userData.id);
+
+            // Create data flow
+            createDataFlow(path);
+
+            // Update packet counter
+            document.getElementById('packet-count').textContent = '8';
+        }, 500);
+    }
+
+    function showSecureProcessing() {
+        currentScenario = 3;
+        document.getElementById('scenario-title').textContent = 'Secure Processing with LEO-Secure Protocol';
+        clearAnnotationsAndFlows();
+        satellites.forEach(sat => {
+            sat.children[0].material.color.set(0x0B3D91);
+            if (sat.userData.hsmIcon) {
+                sat.remove(sat.userData.hsmIcon);
+                sat.userData.hsmIcon = null;
+            }
+            if (sat.userData.hsmGlow) {
+                sat.remove(sat.userData.hsmGlow);
+                sat.userData.hsmGlow = null;
+            }
+        });
+        toggleOrbitVisibility(false);
+        document.getElementById('mode').textContent = 'Secure Processing';
+        const hsmIndex = Math.floor(Math.random() * satellites.length);
+        const hsm = satellites[hsmIndex];
+        hsm.children[0].material.color.set(0xFC3D21);
+        // Add glow/aura to the HSM
+        const glowGeometry = new THREE.SphereGeometry(SATELLITE_SIZE * 2.2, 32, 32);
+        const glowMaterial = new THREE.MeshBasicMaterial({ color: 0xFC3D21, transparent: true, opacity: 0.35 });
+        const hsmGlow = new THREE.Mesh(glowGeometry, glowMaterial);
+        hsm.add(hsmGlow);
+        hsm.userData.hsmGlow = hsmGlow;
+        // Add lock icon to the HSM
+        const loader = new THREE.TextureLoader();
+        loader.load('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f512.png', function(texture) {
+            const iconGeometry = new THREE.PlaneGeometry(SATELLITE_SIZE * 1.5, SATELLITE_SIZE * 1.5);
+            const iconMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true });
+            const hsmIcon = new THREE.Mesh(iconGeometry, iconMaterial);
+            hsmIcon.position.set(0, SATELLITE_SIZE * 1.5, 0);
+            hsm.add(hsmIcon);
+            hsm.userData.hsmIcon = hsmIcon;
+        });
+        addAnnotation(hsm.position, 'Secure HSM', 'Hardware Security Module');
+        setTimeout(() => {
+            const sourceIndex = (hsmIndex + Math.floor(satellites.length / 3)) % satellites.length;
+            const destIndex = (hsmIndex + Math.floor(satellites.length * 2/3)) % satellites.length;
+            addAnnotation(satellites[sourceIndex].position, 'Source', 'Encrypted Data');
+            addAnnotation(satellites[destIndex].position, 'Destination', 'Processed Data');
+            createSecureDataFlow(sourceIndex, hsmIndex, destIndex);
+            document.getElementById('packet-count').textContent = '12';
+        }, 500);
+    }
+
+    function showGeoBackup() {
+        currentScenario = 4;
+        document.getElementById('scenario-title').textContent = 'Data Backup to GEO Network';
+        clearAnnotationsAndFlows();
+
+        // Reset LEO satellite colors
+        satellites.forEach(sat => {
+            sat.children[0].material.color.set(0x0B3D91);
+        });
+
+        // Add annotations for the GEO satellites
+        geoSatellites.forEach(geoSat => {
+            const worldPosition = new THREE.Vector3();
+            geoSat.getWorldPosition(worldPosition);
+            addAnnotation(worldPosition, "GEO Backup", "Geostationary Satellite");
+        });
+
+        // Select 10 random LEO satellites to send backup data
+        const backupSenders = [];
+        for (let i = 0; i < 10; i++) {
+            const randomIndex = Math.floor(Math.random() * satellites.length);
+            backupSenders.push(satellites[randomIndex]);
+        }
+
+        // For each selected LEO satellite, find the nearest GEO and send a packet
+        backupSenders.forEach(leoSat => {
+            let nearestGeo = null;
+            let minDistance = Infinity;
+
+            const leoWorldPos = new THREE.Vector3();
+            leoSat.getWorldPosition(leoWorldPos);
+
+            geoSatellites.forEach(geoSat => {
+                const geoWorldPos = new THREE.Vector3();
+                geoSat.getWorldPosition(geoWorldPos);
+
+                const distance = leoWorldPos.distanceTo(geoWorldPos);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    nearestGeo = geoSat;
+                }
+            });
+
+            if (nearestGeo) {
+                const nearestGeoWorldPos = new THREE.Vector3();
+                nearestGeo.getWorldPosition(nearestGeoWorldPos);
+                // Create a "dummy" object for the destination, as the function expects an object with .position
+                const dummyDest = { position: nearestGeoWorldPos };
+                createAnimatedPacket(leoSat, dummyDest, 'backup');
+            }
+        });
+
+        document.getElementById('packet-count').textContent = '10';
+        document.getElementById('mode').textContent = 'GEO Backup';
+    }
+
+
+    function findPath(sourceIndex, destIndex) {
+        // Simplified pathfinding implementation
+        const path = [sourceIndex];
+
+        // Find the shortest path (simplified)
+        let currentIndex = sourceIndex;
+        while (currentIndex !== destIndex) {
+            const current = satellites[currentIndex];
+            const neighbors = findNearestSatellites(current, 5);
+
+            // Choose the neighbor that is closest to the destination
+            let bestNeighbor = null;
+            let bestDistance = Infinity;
+
+            for (const neighbor of neighbors) {
+                const neighborSat = satellites[neighbor.index];
+                const distToDest = neighborSat.position.distanceTo(satellites[destIndex].position);
+
+                if (distToDest < bestDistance && !path.includes(neighbor.index)) {
+                    bestDistance = distToDest;
+                    bestNeighbor = neighbor;
+                }
+            }
+
+            // If we can't find a next step, go directly to the destination
+            if (bestNeighbor === null) {
+                path.push(destIndex);
+                break;
+            }
+
+            path.push(bestNeighbor.index);
+            currentIndex = bestNeighbor.index;
+
+            // Avoid infinite loops
+            if (path.length > 10) {
+                path.push(destIndex);
+                break;
+            }
+        }
+
+        return path;
+    }
+
+    function createDataFlow(path) {
+        // Create data flow lines
+        for (let i = 0; i < path.length - 1; i++) {
+            const sat1 = satellites[path[i]];
+            const sat2 = satellites[path[i + 1]];
+
+            // Create data flow line in the DOM
+            const flowLine = document.createElement('div');
+            flowLine.className = 'data-flow-line';
+            document.body.appendChild(flowLine);
+
+            // Store references for updating
+            const dataFlow = {
+                element: flowLine,
+                sat1: sat1,
+                sat2: sat2,
+                packets: []
+            };
+
+            dataFlows.push(dataFlow);
+
+            // Create data packets
+            for (let j = 0; j < 2; j++) {
+                const packet = document.createElement('div');
+                packet.className = 'data-packet';
+                document.body.appendChild(packet);
+
+                // Store references for updating
+                dataFlow.packets.push({
+                    element: packet,
+                    progress: j * 0.5 // Distribute packets along the path
+                });
+            }
+        }
+    }
+
+    function createSecureDataFlow(sourceIndex, hsmIndex, destIndex) {
+        // Encrypted flow (blue)
+        const path1 = findPath(sourceIndex, hsmIndex);
+        for (let i = 0; i < path1.length - 1; i++) {
+            const sat1 = satellites[path1[i]];
+            const sat2 = satellites[path1[i + 1]];
+            createGlowTrail(sat1.position, sat2.position, 0x0088ff);
+            createAnimatedPacket(sat1, sat2, 'encrypted');
+        }
+        // Processed flow (green)
+        const path2 = findPath(hsmIndex, destIndex);
+        for (let i = 0; i < path2.length - 1; i++) {
+            const sat1 = satellites[path2[i]];
+            const sat2 = satellites[path2[i + 1]];
+            createGlowTrail(sat1.position, sat2.position, 0x00ff00);
+            createAnimatedPacket(sat1, sat2, 'processed');
+        }
+        // Add highlight to the HSM
+        const highlight = document.createElement('div');
+        highlight.className = 'feature-highlight';
+        document.body.appendChild(highlight);
+        highlightedFeatures.push({
+            element: highlight,
+            target: satellites[hsmIndex],
+            radius: 15
+        });
+    }
+
+    function createGlowTrail(pos1, pos2, color) {
+        const trailGeometry = new THREE.BufferGeometry().setFromPoints([pos1.clone(), pos2.clone()]);
+        const trailMaterial = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.7 });
+        const trail = new THREE.Line(trailGeometry, trailMaterial);
+        scene.add(trail);
+        setTimeout(() => scene.remove(trail), 6000); // Remove after 6s
+    }
+
+    function createAnimatedPacket(sat1, sat2, type) {
+        const packetGeometry = new THREE.SphereGeometry(0.8, 16, 16);
+        let color;
+
+        switch(type) {
+            case 'encrypted':
+                color = 0x0088ff;
+                break;
+            case 'processed':
+                color = 0x00ff00;
+                break;
+            case 'backup':
+                color = 0xffa500; // Orange for backup
+                break;
+            default:
+                color = 0x00ff00;
+        }
+
+        const packetMaterial = new THREE.MeshBasicMaterial({ color: color });
+        const packet = new THREE.Mesh(packetGeometry, packetMaterial);
+        scene.add(packet);
+        let progress = 0;
+
+        const startPos = new THREE.Vector3();
+        sat1.getWorldPosition(startPos);
+
+        const endPos = sat2.position; // sat2 can be a dummy object with .position
+
+        function animatePacket() {
+            progress += 0.01 * animationSpeed * (isPaused ? 0 : 1);
+            if (progress > 1) {
+                scene.remove(packet);
+                return;
+            }
+            packet.position.lerpVectors(startPos, endPos, progress);
+            // Pulse effect
+            packet.scale.setScalar(1 + 0.3 * Math.sin(progress * Math.PI * 4));
+            requestAnimationFrame(animatePacket);
+        }
+        animatePacket();
+    }
+
+    function addAnnotation(position, title, description) {
+        // Create annotation element
+        const annotation = document.createElement('div');
+        annotation.className = 'annotation';
+        annotation.innerHTML = `<strong>${title}</strong><br>${description}`;
+        document.body.appendChild(annotation);
+
+        // Store references for updating
+        annotations.push({
+            element: annotation,
+            position: position.clone(),
+            offset: { x: 0, y: -30 }
+        });
+    }
+
+    function clearAnnotationsAndFlows() {
+        // Remove annotations
+        annotations.forEach(annotation => {
+            document.body.removeChild(annotation.element);
+        });
+        annotations = [];
+
+        // Remove data flows
+        dataFlows.forEach(flow => {
+            document.body.removeChild(flow.element);
+            flow.packets.forEach(packet => {
+                document.body.removeChild(packet.element);
+            });
+        });
+        dataFlows = [];
+
+        // Remove highlights
+        highlightedFeatures.forEach(highlight => {
+            document.body.removeChild(highlight.element);
+        });
+        highlightedFeatures = [];
+    }
+
+    function updateAnnotations() {
+        // Update annotation positions
+        annotations.forEach(annotation => {
+            // Convert 3D position to screen coordinates
+            const screenPosition = annotation.position.clone().project(camera);
+
+            // Convert to CSS coordinates
+            const x = (screenPosition.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (screenPosition.y * -0.5 + 0.5) * window.innerHeight;
+
+            // Update element position
+            annotation.element.style.left = `${x + annotation.offset.x}px`;
+            annotation.element.style.top = `${y + annotation.offset.y}px`;
+
+            // Show only if it's in front of the camera
+            if (screenPosition.z < 1) {
+                annotation.element.classList.add('visible');
+            } else {
+                annotation.element.classList.remove('visible');
+            }
+        });
+    }
+
+    function updateDataFlows() {
+        // Update position and orientation of data flows
+        dataFlows.forEach(flow => {
+            // Convert 3D positions to screen coordinates
+            const screenPos1 = flow.sat1.position.clone().project(camera);
+            const screenPos2 = flow.sat2.position.clone().project(camera);
+
+            // Convert to CSS coordinates
+            const x1 = (screenPos1.x * 0.5 + 0.5) * window.innerWidth;
+            const y1 = (screenPos1.y * -0.5 + 0.5) * window.innerHeight;
+            const x2 = (screenPos2.x * 0.5 + 0.5) * window.innerWidth;
+            const y2 = (screenPos2.y * -0.5 + 0.5) * window.innerHeight;
+
+            // Calculate length and angle
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const length = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+            // Update line position and orientation
+            flow.element.style.width = `${length}px`;
+            flow.element.style.left = `${x1}px`;
+            flow.element.style.top = `${y1}px`;
+            flow.element.style.transform = `rotate(${angle}deg)`;
+
+            // Show only if both satellites are in front of the camera
+            if (screenPos1.z < 1 && screenPos2.z < 1) {
+                flow.element.style.display = 'block';
+            } else {
+                flow.element.style.display = 'none';
+            }
+
+            // Update data packets
+            flow.packets.forEach(packet => {
+                // Update progress
+                packet.progress = (packet.progress + 0.005 * animationSpeed * (isPaused ? 0 : 1)) % 1;
+
+                // Calculate position
+                const px = x1 + dx * packet.progress;
+                const py = y1 + dy * packet.progress;
+
+                // Update packet position
+                packet.element.style.left = `${px}px`;
+                packet.element.style.top = `${py}px`;
+
+                // Show only if the line is visible
+                packet.element.style.display = flow.element.style.display;
+            });
+        });
+    }
+
+    function updateHighlights() {
+        // Update highlight positions
+        highlightedFeatures.forEach(highlight => {
+            // Convert 3D position to screen coordinates
+            const screenPosition = highlight.target.position.clone().project(camera);
+
+            // Convert to CSS coordinates
+            const x = (screenPosition.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (screenPosition.y * -0.5 + 0.5) * window.innerHeight;
+
+            // Calculate size based on camera distance
+            const distance = camera.position.distanceTo(highlight.target.position);
+            const size = Math.max(20, highlight.radius * 2000 / distance);
+
+            // Update element position and size
+            highlight.element.style.left = `${x - size/2}px`;
+            highlight.element.style.top = `${y - size/2}px`;
+            highlight.element.style.width = `${size}px`;
+            highlight.element.style.height = `${size}px`;
+
+            // Show only if it's in front of the camera
+            if (screenPosition.z < 1) {
+                highlight.element.style.display = 'block';
+            } else {
+                highlight.element.style.display = 'none';
+            }
+        });
+    }
+
+    function toggleOrbitVisibility(visible) {
+        orbitPaths.forEach(orbit => {
+            orbit.mesh.visible = visible;
+        });
+        showOrbits = visible;
+    }
+
+    function resetView() {
+        // Set the view to see the entire Earth
+        camera.position.set(0, 100, 300);
+        camera.lookAt(0, 0, 0);
+        controls.target.set(0, 0, 0);
+    }
+
+    function togglePause() {
+        isPaused = !isPaused;
+        document.getElementById('status').textContent = isPaused ? 'Simulation paused' : 'Simulation active';
+    }
+
+    function changeTimeSpeed() {
+        // Cycle through speeds: 1x, 2x, 5x, 10x
+        const speeds = [1, 2, 5, 10];
+        const currentIndex = speeds.indexOf(timeMultiplier);
+        timeMultiplier = speeds[(currentIndex + 1) % speeds.length];
+        animationSpeed = timeMultiplier;
+        document.getElementById('time-speed').textContent = `${timeMultiplier}x`;
+    }
+
+    function updateStats() {
+        // Update stats with simulated values
+        const dataRate = Math.floor(Math.random() * 100 * timeMultiplier);
+        document.getElementById('data-rate').textContent = `${dataRate} Gbps`;
+
+        const latency = Math.floor(20 + Math.random() * 10);
+        document.getElementById('latency').textContent = `${latency}ms`;
+
+        // Update counters
+        document.getElementById('sat-count').textContent = satellites.length;
+        document.getElementById('link-count').textContent = links.length;
+    }
+
+    function updateSimulationTime() {
+        if (!isPaused) {
+            const elapsedSeconds = Math.floor((Date.now() - simulationStartTime) / 1000) * timeMultiplier;
+            const hours = Math.floor(elapsedSeconds / 3600);
+            const minutes = Math.floor((elapsedSeconds % 3600) / 60);
+            const seconds = elapsedSeconds % 60;
+
+            document.getElementById('sim-time').textContent =
+                `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+    }
+
+    function startPresentation() {
+        presentationActive = true;
+        currentSlide = 1;
+        updateSlide();
+        document.getElementById('presentationMode').classList.add('active');
+    }
+
+    function exitPresentation() {
+        presentationActive = false;
+        document.getElementById('presentationMode').classList.remove('active');
+        document.getElementById('overlayInfo').classList.remove('active');
+    }
+
+    function nextSlide() {
+        if (currentSlide < totalSlides) {
+            currentSlide++;
+            updateSlide();
+        }
+    }
+
+    function previousSlide() {
+        if (currentSlide > 1) {
+            currentSlide--;
+            updateSlide();
+        }
+    }
+
+    function updateSlide() {
+        const slide = slides[currentSlide - 1];
+        document.getElementById('presentationTitle').textContent = slide.title;
+        document.getElementById('presentationSubtitle').textContent = slide.subtitle;
+        document.getElementById('presentationDescription').textContent = slide.description;
+        document.getElementById('slideNumber').textContent = `${currentSlide} / ${totalSlides}`;
+
+        // Execute slide action
+        if (slide.action) {
+            exitPresentation();
+            setTimeout(() => {
+                slide.action();
+            }, 500);
+        }
+    }
+
+    function showOverlayInfo(title, text) {
+        document.getElementById('overlayTitle').textContent = title;
+        document.getElementById('overlayText').textContent = text;
+        document.getElementById('overlayInfo').classList.add('active');
+    }
+
+    // System functions
+    let isProcessing = false;
+    const steps = [
+        { id: 1, text: 'Encrypt data with ECC' },
+        { id: 2, text: 'Transmit to nearest satellite' },
+        { id: 3, text: 'Process in secure HSM' },
+        { id: 4, text: 'Sign and re-encrypt' },
+        { id: 5, text: 'Deliver to recipient' }
+    ];
+
+    function showSystemControl() {
+        const panel = document.getElementById('system-panel');
+        panel.style.display = 'block';
+        if (!document.querySelector('.step')) {
+            initSteps();
+        }
+    }
+
+    function closeSystemPanel() {
+        document.getElementById('system-panel').style.display = 'none';
+    }
+
+    function initSteps() {
+        const container = document.getElementById('steps-container');
+        steps.forEach(step => {
+            const div = document.createElement('div');
+            div.className = 'step';
+            div.id = 'step-' + step.id;
+            div.style.cssText = 'display: flex; align-items: center; gap: 10px; padding: 10px; margin: 8px 0; background: rgba(15, 20, 25, 0.5); border-radius: 6px; border-left: 3px solid #2d3748;';
+            div.innerHTML = `<div style="width: 24px; height: 24px; background: #2d3748; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px;">${step.id}</div><div>${step.text}</div>`;
+            container.appendChild(div);
+        });
+    }
+
+    function startSystemProcessing() {
+        if (isProcessing) return;
+
+        isProcessing = true;
+        const dataSize = document.getElementById('dataSize').value;
+        const opType = document.getElementById('opType').value;
+
+        resetSteps();
+        // Use the existing addAnnotation function to show messages
+        addAnnotation(new THREE.Vector3(0, 150, 0), "System", `Processing ${dataSize}MB of data`);
+
+        // Select satellites for animation
+        const hsmIndex = Math.floor(Math.random() * satellites.length);
+        const sourceIndex = Math.floor(Math.random() * satellites.length);
+        const destIndex = (sourceIndex + Math.floor(satellites.length / 2)) % satellites.length;
+
+        // Highlight involved satellites
+        satellites[hsmIndex].children[0].material.color.setHex(0xFC3D21);
+        satellites[sourceIndex].children[0].material.color.setHex(0x00ff00);
+        satellites[destIndex].children[0].material.color.setHex(0x00ff00);
+
+        // Execute steps
+        executeProcessingSteps(hsmIndex, () => {
+            isProcessing = false;
+            // Reset satellite colors
+            satellites[hsmIndex].children[0].material.color.setHex(0x0B3D91);
+            satellites[sourceIndex].children[0].material.color.setHex(0x0B3D91);
+            satellites[destIndex].children[0].material.color.setHex(0x0B3D91);
+            addAnnotation(new THREE.Vector3(0, 150, 0), "System", "Processing complete");
+        });
+    }
+
+    function executeProcessingSteps(hsmIndex, callback) {
+        const delays = [0, 1000, 2200, 3800, 5000];
+
+        steps.forEach((step, index) => {
+            setTimeout(() => {
+                if (index > 0) completeStep(index);
+                activateStep(index + 1);
+
+                const position = new THREE.Vector3(0, 150 - index * 30, 0);
+                if (index === 1) {
+                    addAnnotation(position, "Transmission", "Sending data for processing");
+                } else if (index === 2) {
+                    addAnnotation(position, "HSM", "Processing in secure environment");
+                } else if (index === 3) {
+                    addAnnotation(position, "Security", "Applying digital signature");
+                }
+
+                if (index === steps.length - 1) {
+                    setTimeout(() => {
+                        completeStep(steps.length);
+                        callback();
+                    }, 1200);
+                }
+            }, delays[index]);
+        });
+    }
+
+    function activateStep(stepId) {
+        const step = document.getElementById('step-' + stepId);
+        if (step) {
+            step.style.background = 'rgba(59, 130, 246, 0.1)';
+            step.style.borderLeftColor = '#10b981';
+            step.querySelector('div').style.background = '#10b981';
+        }
+    }
+
+    function completeStep(stepId) {
+        const step = document.getElementById('step-' + stepId);
+        if (step) {
+            step.style.opacity = '0.5';
+            step.style.background = 'rgba(15, 20, 25, 0.5)';
+            step.style.borderLeftColor = '#2d3748';
+        }
+    }
+
+    function resetSteps() {
+        steps.forEach(step => {
+            const elem = document.getElementById('step-' + step.id);
+            if (elem) {
+                elem.style.opacity = '1';
+                elem.style.background = 'rgba(15, 20, 25, 0.5)';
+                elem.style.borderLeftColor = '#2d3748';
+                elem.querySelector('div').style.background = '#2d3748';
+            }
+        });
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        // Update controls
+        controls.update();
+
+        // Slow rotation of Earth and GEO satellites
+        if (earth && !isPaused) {
+            const rotationStep = 0.0005 * animationSpeed;
+            earth.rotation.y += rotationStep;
+
+            if (earthClouds) {
+                earthClouds.rotation.y += 0.0007 * animationSpeed;
+            }
+            // Synchronize the rotation of the GEO group with Earth
+            if (geoGroup) {
+                geoGroup.rotation.y = earth.rotation.y;
+            }
+        }
+
+        // Update LEO satellite positions
+        satellites.forEach(satellite => {
+            // Update orbital position
+            const userData = satellite.userData;
+            userData.orbitAngle += userData.orbitSpeed * animationSpeed * (isPaused ? 0 : 1);
+
+            // Calculate new position
+            let x = userData.orbitRadius * Math.cos(userData.orbitAngle);
+            let y = 0;
+            let z = userData.orbitRadius * Math.sin(userData.orbitAngle);
+
+            // Apply inclination
+            const inclination = userData.orbitInclination;
+            const y2 = y * Math.cos(inclination) - z * Math.sin(inclination);
+            const z2 = y * Math.sin(inclination) + z * Math.cos(inclination);
+            y = y2;
+            z = z2;
+
+            // Apply plane rotation
+            const planeRotation = userData.orbitPlaneRotation;
+            const x2 = x * Math.cos(planeRotation) - z * Math.sin(planeRotation);
+            const z3 = x * Math.sin(planeRotation) + z * Math.cos(planeRotation);
+            x = x2;
+            z = z3;
+
+            // Update position
+            satellite.position.set(x, y, z);
+
+            // Orient towards Earth
+            satellite.lookAt(0, 0, 0);
+        });
+
+        // Update links between satellites
+        links.forEach(link => {
+            const sat1 = link.userData.sat1;
+            const sat2 = link.userData.sat2;
+
+            // Update point positions
+            const positions = link.geometry.attributes.position.array;
+
+            positions[0] = sat1.position.x;
+            positions[1] = sat1.position.y;
+            positions[2] = sat1.position.z;
+
+            positions[3] = sat2.position.x;
+            positions[4] = sat2.position.y;
+            positions[5] = sat2.position.z;
+
+            link.geometry.attributes.position.needsUpdate = true;
+        });
+
+        // Update annotations
+        updateAnnotations();
+
+        // Update data flows
+        updateDataFlows();
+
+        // Update highlights
+        updateHighlights();
+
+        // Render scene
+        renderer.render(scene, camera);
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+</script>
+</body>
+</html>
